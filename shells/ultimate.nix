@@ -25,6 +25,4 @@
     STARSHIP_SHELL_SYMBOL = lib.mkForce "🌌 ";
     WORDLISTS = lib.mkForce "${inputs.nixpkgs.legacyPackages.${system}.seclists}/share/wordlists";
   };
-
-  enterShell = "inventory";
 }

@@ -20,5 +20,5 @@
     done
   '';
 
-  enterShell = lib.mkDefault "inventory";
+  enterShell = "inventory";
 }
