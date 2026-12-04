@@ -57,7 +57,19 @@ fi
 
 echo "Starting Emulator process..."
 read -ra EXTRA_ARGS <<<"${EXTRA_FLAGS//$'\n'/ }"
-steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -qemu -m "$MEMORY_SIZE" &
+# Check if EXTRA_ARGS already passes -qemu; -qemu must appear once, after all emulator flags.
+has_qemu=0
+for arg in "${EXTRA_ARGS[@]}"; do
+  if [[ $arg == "-qemu" ]]; then
+    has_qemu=1
+    break
+  fi
+done
+if ((has_qemu)); then
+  steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -m "$MEMORY_SIZE" &
+else
+  steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -qemu -m "$MEMORY_SIZE" &
+fi
 
 EMULATOR_PID=$!
 

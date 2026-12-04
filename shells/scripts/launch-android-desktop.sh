@@ -18,18 +18,28 @@ ROOTABLE="no"
 # 1.1 Cleanup Function
 cleanup_zombies() {
   local target="${1:-NixIntegrated}"
+  local serial="${2:-emulator-5554}"
   echo "🧹 Checking for zombie processes ($target)..."
   # Kill specific AVD instances
-  pkill -f "emulator.*-avd.*${target}" || true
+  pkill -f "emulator.*-avd[= ]+${target}(\$| )" || true
   # Kill internal QEMU process (often missed by emulator kill)
-  pkill -f "qemu-system.*${target}" || true
-  # Kill scrcpy for default emulator port
-  pkill -f "scrcpy.*emulator-5554" || true
+  pkill -f "qemu-system.*${target}(\$| )" || true
+  # Kill scrcpy for selected emulator serial
+  pkill -f "scrcpy.*${serial}" || true
   # Kill stuck crashpad handlers
   pkill -f "crashpad_handler.*AndroidEmulator" || true
   # Kill netsimd (often holds locks)
   pkill -f "netsimd.*AndroidEmulator" || true
-  sleep 1
+
+  local deadline=$((SECONDS + 10))
+  while pgrep -f "emulator.*-avd[= ]+${target}(\$| )" >/dev/null 2>&1 ||
+    pgrep -f "qemu-system.*${target}(\$| )" >/dev/null 2>&1; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "❌ Existing emulator process for '$target' did not exit within 10s; aborting before AVD maintenance." >&2
+      exit 1
+    fi
+    sleep 1
+  done
 }
 
 # 2. Argument Parsing (Robust)
@@ -179,8 +189,24 @@ if [ "$PERF_LEVEL" = "max" ]; then
   QEMU_FLAGS+=(-cpu host)
 fi
 
+EMU_PORT=5554
+for ((i = 0; i < ${#ARGS_TO_PASS[@]}; i++)); do
+  case "${ARGS_TO_PASS[i]}" in
+  -port)
+    if ((i + 1 < ${#ARGS_TO_PASS[@]})); then
+      EMU_PORT="${ARGS_TO_PASS[i + 1]}"
+      ((i++))
+    fi
+    ;;
+  -port=*)
+    EMU_PORT="${ARGS_TO_PASS[i]#-port=}"
+    ;;
+  esac
+done
+EMU_SERIAL="emulator-${EMU_PORT}"
+
 # 6. Pre-launch Maintenance & Config Injection
-cleanup_zombies "$AVD_NAME"
+cleanup_zombies "$AVD_NAME" "$EMU_SERIAL"
 AVD_DIR="$HOME/.android/avd/${AVD_NAME}.avd"
 if [ -d "$AVD_DIR" ]; then
   find "$AVD_DIR" -name "*.lock" -delete
@@ -225,7 +251,7 @@ EMU_PID=$!
 # 8. Wait for System Ready
 echo "⏳ Waiting for Android..."
 BOOT_DEADLINE=$((SECONDS + 300))
-until timeout 10 adb -s emulator-5554 get-state >/dev/null 2>&1; do
+until timeout 10 adb -s "$EMU_SERIAL" get-state >/dev/null 2>&1; do
   kill -0 "$EMU_PID" 2>/dev/null || {
     echo "❌ Emulator died. Check $LOG_DIR/emulator.log"
     exit 1
@@ -238,7 +264,7 @@ until timeout 10 adb -s emulator-5554 get-state >/dev/null 2>&1; do
   sleep 2
 done
 
-while [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do
+while [ "$(timeout 10 adb -s "$EMU_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do
   kill -0 "$EMU_PID" 2>/dev/null || {
     echo "❌ Emulator died. Check $LOG_DIR/emulator.log"
     exit 1
@@ -253,17 +279,17 @@ done
 
 # 9. Post-Boot Configuration (Enabling Developer Mode & Desktop UX)
 echo "✅ Configured. Applying System Overrides..."
-adb shell settings put global development_settings_enabled 1 || true
-adb shell settings put global force_desktop_mode_on_external_displays 1 || true
-adb shell settings put global enable_freeform_windows 1 || true
+adb -s "$EMU_SERIAL" shell settings put global development_settings_enabled 1 || true
+adb -s "$EMU_SERIAL" shell settings put global force_desktop_mode_on_external_displays 1 || true
+adb -s "$EMU_SERIAL" shell settings put global enable_freeform_windows 1 || true
 
 # 🪄 UX Fix: Force Navigation Bar / Taskbar visibility
 echo "🪄 Tuning Taskbar for Desktop Mode..."
-adb shell settings put secure navigation_mode 0 || true
+adb -s "$EMU_SERIAL" shell settings put secure navigation_mode 0 || true
 
 # Audio & Desktop Trigger
-adb emu avd hostmicon || true
-adb shell am broadcast -a com.android.emulator.multidisplay.START -n com.android.emulator.multidisplay/.MultiDisplayServiceReceiver --user 0 >/dev/null 2>&1 || true
+adb -s "$EMU_SERIAL" emu avd hostmicon || true
+adb -s "$EMU_SERIAL" shell am broadcast -a com.android.emulator.multidisplay.START -n com.android.emulator.multidisplay/.MultiDisplayServiceReceiver --user 0 >/dev/null 2>&1 || true
 
 # 10. Launch Scrcpy Clients
 SCRCPY_PIDS=()
@@ -271,10 +297,10 @@ if [ "$USE_SCRCPY" = "yes" ]; then
   SCRCPY_ARGS=("--max-size=1080" "--video-bit-rate=4M" "--no-audio" "--verbosity=verbose")
 
   echo "📺 Opening Scrcpy windows (Logs: $LOG_DIR/scrcpy.log)..."
-  scrcpy -s emulator-5554 --window-title "Phone" "${SCRCPY_ARGS[@]}" >"$LOG_DIR/scrcpy.log" 2>&1 &
+  scrcpy -s "$EMU_SERIAL" --window-title "Phone" "${SCRCPY_ARGS[@]}" >"$LOG_DIR/scrcpy.log" 2>&1 &
   SCRCPY_PIDS+=($!)
   sleep 1
-  scrcpy -s emulator-5554 --display-id=2 --window-title "Desktop" "${SCRCPY_ARGS[@]}" >>"$LOG_DIR/scrcpy.log" 2>&1 &
+  scrcpy -s "$EMU_SERIAL" --display-id=2 --window-title "Desktop" "${SCRCPY_ARGS[@]}" >>"$LOG_DIR/scrcpy.log" 2>&1 &
   SCRCPY_PIDS+=($!)
 fi
 
