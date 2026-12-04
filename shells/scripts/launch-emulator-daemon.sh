@@ -47,7 +47,7 @@ ARGS=(
   -feature -ClipboardSharing
 )
 
-if [[ "$ADB_SERIAL" =~ ^emulator-([0-9]+)$ ]]; then
+if [[ $ADB_SERIAL =~ ^emulator-([0-9]+)$ ]]; then
   ARGS+=(-port "${BASH_REMATCH[1]}")
 fi
 
