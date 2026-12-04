@@ -45,8 +45,11 @@ ARGS=(
   -no-snapshot-load
   -memory "$MEMORY_SIZE"
   -feature -ClipboardSharing
-  -qemu -m "$MEMORY_SIZE"
 )
+
+if [[ "$ADB_SERIAL" =~ ^emulator-([0-9]+)$ ]]; then
+  ARGS+=(-port "${BASH_REMATCH[1]}")
+fi
 
 if [ "$HEADLESS" = "true" ]; then
   ARGS+=("-no-window")
@@ -54,7 +57,7 @@ fi
 
 echo "Starting Emulator process..."
 read -ra EXTRA_ARGS <<<"${EXTRA_FLAGS//$'\n'/ }"
-steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" &
+steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -qemu -m "$MEMORY_SIZE" &
 
 EMULATOR_PID=$!
 

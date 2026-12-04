@@ -17,24 +17,20 @@ ROOTABLE="no"
 
 # 1.1 Cleanup Function
 cleanup_zombies() {
-  echo "🧹 Checking for zombie processes..."
+  local target="${1:-NixIntegrated}"
+  echo "🧹 Checking for zombie processes ($target)..."
   # Kill specific AVD instances
-  pkill -f "emulator.*-avd.*NixIntegrated" || true
+  pkill -f "emulator.*-avd.*${target}" || true
   # Kill internal QEMU process (often missed by emulator kill)
-  pkill -f "qemu-system.*NixIntegrated" || true
+  pkill -f "qemu-system.*${target}" || true
   # Kill scrcpy for default emulator port
   pkill -f "scrcpy.*emulator-5554" || true
   # Kill stuck crashpad handlers
   pkill -f "crashpad_handler.*AndroidEmulator" || true
   # Kill netsimd (often holds locks)
   pkill -f "netsimd.*AndroidEmulator" || true
-  # Remove stale locks
-  rm -f "$HOME"/.android/avd/*.avd/*.lock
   sleep 1
 }
-
-# Run cleanup before anything else
-cleanup_zombies
 
 # 2. Argument Parsing (Robust)
 for arg in "$@"; do
@@ -70,7 +66,7 @@ for arg in "$@"; do
   --yubikey) USE_YUBIKEY="yes" ;;
   --rootable) ROOTABLE="yes" ;;
   --compat) COMPAT_MODE="yes" ;; # New flag for black screen fixes
-  --*) ARGS_TO_PASS+=("$arg") ;; # Pass through unknown flags
+  -*) ARGS_TO_PASS+=("$arg") ;;  # Pass through unknown flags
   *) AVD_NAME="$arg" ;;          # Assume positional is AVD name
   esac
 done
@@ -164,10 +160,8 @@ if [ "$COMPAT_MODE" = "yes" ]; then
 else
   if [ "$GPU_ACCEL" = "hw" ]; then
     FLAGS+=(-gpu host -feature Vulkan)
-    export MESA_LOADER_DRIVER_OVERRIDE=iris
   else
     FLAGS+=(-gpu swiftshader_indirect -feature -Vulkan)
-    unset MESA_LOADER_DRIVER_OVERRIDE
   fi
 fi
 
@@ -180,6 +174,7 @@ if [ "$PERF_LEVEL" = "max" ]; then
 fi
 
 # 6. Pre-launch Maintenance & Config Injection
+cleanup_zombies "$AVD_NAME"
 AVD_DIR="$HOME/.android/avd/${AVD_NAME}.avd"
 if [ -d "$AVD_DIR" ]; then
   find "$AVD_DIR" -name "*.lock" -delete
@@ -223,14 +218,28 @@ EMU_PID=$!
 
 # 8. Wait for System Ready
 echo "⏳ Waiting for Android..."
-sleep 5
-adb wait-for-device
-
-while [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != "1" ]; do
+BOOT_DEADLINE=$((SECONDS + 300))
+until timeout 10 adb get-state >/dev/null 2>&1; do
   kill -0 "$EMU_PID" 2>/dev/null || {
     echo "❌ Emulator died. Check $LOG_DIR/emulator.log"
     exit 1
   }
+  if [ "$SECONDS" -ge "$BOOT_DEADLINE" ]; then
+    echo "❌ Timeout waiting for ADB device."
+    exit 1
+  fi
+  sleep 2
+done
+
+while [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do
+  kill -0 "$EMU_PID" 2>/dev/null || {
+    echo "❌ Emulator died. Check $LOG_DIR/emulator.log"
+    exit 1
+  }
+  if [ "$SECONDS" -ge "$BOOT_DEADLINE" ]; then
+    echo "❌ Timeout waiting for Android boot."
+    exit 1
+  fi
   sleep 2
 done
 
