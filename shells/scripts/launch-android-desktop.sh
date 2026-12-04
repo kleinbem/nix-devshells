@@ -67,7 +67,13 @@ for arg in "$@"; do
   --rootable) ROOTABLE="yes" ;;
   --compat) COMPAT_MODE="yes" ;; # New flag for black screen fixes
   -*) ARGS_TO_PASS+=("$arg") ;;  # Pass through unknown flags
-  *) AVD_NAME="$arg" ;;          # Assume positional is AVD name
+  *)
+    if [ -z "$AVD_NAME" ]; then
+      AVD_NAME="$arg"
+    else
+      ARGS_TO_PASS+=("$arg")
+    fi
+    ;;
   esac
 done
 
@@ -219,25 +225,27 @@ EMU_PID=$!
 # 8. Wait for System Ready
 echo "⏳ Waiting for Android..."
 BOOT_DEADLINE=$((SECONDS + 300))
-until timeout 10 adb get-state >/dev/null 2>&1; do
+until timeout 10 adb -s emulator-5554 get-state >/dev/null 2>&1; do
   kill -0 "$EMU_PID" 2>/dev/null || {
     echo "❌ Emulator died. Check $LOG_DIR/emulator.log"
     exit 1
   }
   if [ "$SECONDS" -ge "$BOOT_DEADLINE" ]; then
     echo "❌ Timeout waiting for ADB device."
+    kill "$EMU_PID" 2>/dev/null || true
     exit 1
   fi
   sleep 2
 done
 
-while [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do
+while [ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do
   kill -0 "$EMU_PID" 2>/dev/null || {
     echo "❌ Emulator died. Check $LOG_DIR/emulator.log"
     exit 1
   }
   if [ "$SECONDS" -ge "$BOOT_DEADLINE" ]; then
     echo "❌ Timeout waiting for Android boot."
+    kill "$EMU_PID" 2>/dev/null || true
     exit 1
   fi
   sleep 2
