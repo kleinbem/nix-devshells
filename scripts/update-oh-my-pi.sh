@@ -16,19 +16,19 @@ VERSIONS_JSON="$PKG_DIR/versions.json"
 
 log() { echo -e "\033[0;32m[INFO]\033[0m  $*" >&2; }
 err() {
-	echo -e "\033[0;31m[ERROR]\033[0m $*" >&2
-	exit 1
+  echo -e "\033[0;31m[ERROR]\033[0m $*" >&2
+  exit 1
 }
 
 # ── 1. Latest release ────────────────────────────────────────────────────────
 LATEST=$(curl -fsSL "https://api.github.com/repos/can1357/oh-my-pi/releases/latest" |
-	jq -r '.tag_name' | sed 's/^v//')
+  jq -r '.tag_name' | sed 's/^v//')
 [[ -n $LATEST && $LATEST != "null" ]] || err "Could not fetch latest release"
 
 CURRENT=$(grep -oP 'version = "\K[^"]+' "$DEFAULT_NIX" | head -1)
 if [[ $CURRENT == "$LATEST" ]]; then
-	log "oh-my-pi already at $LATEST — nothing to do."
-	exit 0
+  log "oh-my-pi already at $LATEST — nothing to do."
+  exit 0
 fi
 log "Updating $CURRENT → $LATEST"
 
@@ -37,19 +37,19 @@ log "Updating $CURRENT → $LATEST"
 # Ordered array (not an associative array) so output key order stays stable
 # across runs.
 PLATFORMS=(
-	"x86_64-linux:omp-linux-x64"
-	"aarch64-linux:omp-linux-arm64"
+  "x86_64-linux:omp-linux-x64"
+  "aarch64-linux:omp-linux-arm64"
 )
 
 payload="{}"
 for p in "${PLATFORMS[@]}"; do
-	nix_os="${p%%:*}" asset="${p##*:}"
-	url="https://github.com/can1357/oh-my-pi/releases/download/v${LATEST}/${asset}"
-	log "  hash $nix_os ..."
-	raw=$(nix-prefetch-url --type sha256 "$url")
-	hash=$(nix hash convert --hash-algo sha256 "$raw")
-	payload=$(jq --arg k "$nix_os" --arg u "$url" --arg h "$hash" \
-		'.[$k]={url:$u,hash:$h}' <<<"$payload")
+  nix_os="${p%%:*}" asset="${p##*:}"
+  url="https://github.com/can1357/oh-my-pi/releases/download/v${LATEST}/${asset}"
+  log "  hash $nix_os ..."
+  raw=$(nix-prefetch-url --type sha256 "$url")
+  hash=$(nix hash convert --hash-algo sha256 "$raw")
+  payload=$(jq --arg k "$nix_os" --arg u "$url" --arg h "$hash" \
+    '.[$k]={url:$u,hash:$h}' <<<"$payload")
 done
 
 # ── 3. Write back ────────────────────────────────────────────────────────────

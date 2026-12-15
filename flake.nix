@@ -110,7 +110,13 @@
             deadnix.enable = true;
             # Shell
             shellcheck.enable = true;
-            shfmt.enable = true;
+            # treefmt-nix no longer passes these by default; without them
+            # shfmt re-indents every fleet script with tabs.
+            shfmt = {
+              enable = true;
+              indent_size = 2;
+              simplify = true;
+            };
             # Python: ruff format only. `ruff check` runs separately
             # (`just maintenance::lint-python`) so lint errors don't block formatting.
             ruff-format.enable = true;

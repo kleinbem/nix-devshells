@@ -9,21 +9,21 @@ TIMEOUT=300
 
 # Argument Parsing
 if [[ $* == *"--rootable"* ]]; then
-	AVD_NAME="NixIntegratedRoot"
-	SYSTEM_IMAGE="system-images;android-36;google_apis;x86_64"
-	echo "🔓 MODE: Rootable (Google APIs) - No Play Store"
+  AVD_NAME="NixIntegratedRoot"
+  SYSTEM_IMAGE="system-images;android-36;google_apis;x86_64"
+  echo "🔓 MODE: Rootable (Google APIs) - No Play Store"
 else
-	echo "🔒 MODE: Standard (Play Store) - Default"
+  echo "🔒 MODE: Standard (Play Store) - Default"
 fi
 
 echo "🚀 Starting Emulator Daemon: $AVD_NAME"
 
 # 1. Create AVD if needed
 if ! avdmanager list avd -c | grep -Fxq -- "$AVD_NAME"; then
-	echo "Creating AVD: $AVD_NAME using $SYSTEM_IMAGE"
-	echo "no" | avdmanager create avd -n "$AVD_NAME" -k "$SYSTEM_IMAGE" --force
+  echo "Creating AVD: $AVD_NAME using $SYSTEM_IMAGE"
+  echo "no" | avdmanager create avd -n "$AVD_NAME" -k "$SYSTEM_IMAGE" --force
 else
-	echo "AVD $AVD_NAME exists."
+  echo "AVD $AVD_NAME exists."
 fi
 
 # 2. Launch Emulator (Headless, Backgrounded within script)
@@ -38,21 +38,21 @@ HEADLESS="${ANDROID_EMULATOR_HEADLESS:-true}"
 # no-link: Vulkan, clipboard sharing and the qemu -m override are setup
 # choices for a headless daemon, not workarounds for a reported bug.
 ARGS=(
-	"@$AVD_NAME"
-	-no-audio
-	-gpu "$GPU_MODE"
-	-feature -Vulkan
-	-no-snapshot-load
-	-memory "$MEMORY_SIZE"
-	-feature -ClipboardSharing
+  "@$AVD_NAME"
+  -no-audio
+  -gpu "$GPU_MODE"
+  -feature -Vulkan
+  -no-snapshot-load
+  -memory "$MEMORY_SIZE"
+  -feature -ClipboardSharing
 )
 
 if [[ $ADB_SERIAL =~ ^emulator-([0-9]+)$ ]]; then
-	ARGS+=(-port "${BASH_REMATCH[1]}")
+  ARGS+=(-port "${BASH_REMATCH[1]}")
 fi
 
 if [ "$HEADLESS" = "true" ]; then
-	ARGS+=("-no-window")
+  ARGS+=("-no-window")
 fi
 
 echo "Starting Emulator process..."
@@ -60,15 +60,15 @@ read -ra EXTRA_ARGS <<<"${EXTRA_FLAGS//$'\n'/ }"
 # Check if EXTRA_ARGS already passes -qemu; -qemu must appear once, after all emulator flags.
 has_qemu=0
 for arg in "${EXTRA_ARGS[@]}"; do
-	if [[ $arg == "-qemu" ]]; then
-		has_qemu=1
-		break
-	fi
+  if [[ $arg == "-qemu" ]]; then
+    has_qemu=1
+    break
+  fi
 done
 if ((has_qemu)); then
-	steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -m "$MEMORY_SIZE" &
+  steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -m "$MEMORY_SIZE" &
 else
-	steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -qemu -m "$MEMORY_SIZE" &
+  steam-run emulator "${ARGS[@]}" "${EXTRA_ARGS[@]}" -qemu -m "$MEMORY_SIZE" &
 fi
 
 EMULATOR_PID=$!
@@ -76,9 +76,9 @@ EMULATOR_PID=$!
 # Stop the emulator on EXIT. Signals exit so EXIT runs it; it can run after
 # the emulator is already gone.
 cleanup() {
-	echo "Shutting down emulator..."
-	kill "$EMULATOR_PID" 2>/dev/null || true
-	wait "$EMULATOR_PID" 2>/dev/null || true
+  echo "Shutting down emulator..."
+  kill "$EMULATOR_PID" 2>/dev/null || true
+  wait "$EMULATOR_PID" 2>/dev/null || true
 }
 trap cleanup EXIT
 trap 'exit 130' SIGINT
@@ -90,15 +90,15 @@ echo "⏳ Waiting for $ADB_SERIAL to boot (sys.boot_completed)..."
 # $SECONDS counts the time spent in adb too, not only the sleeps.
 DEADLINE=$((SECONDS + TIMEOUT))
 until [ "$(timeout 10 adb -s "$ADB_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
-	if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-		echo "❌ Emulator exited before $ADB_SERIAL booted."
-		exit 1
-	fi
-	if [ "$SECONDS" -ge "$DEADLINE" ]; then
-		echo "❌ Timeout: Android failed to boot within $TIMEOUT seconds."
-		exit 1
-	fi
-	sleep 2
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    echo "❌ Emulator exited before $ADB_SERIAL booted."
+    exit 1
+  fi
+  if [ "$SECONDS" -ge "$DEADLINE" ]; then
+    echo "❌ Timeout: Android failed to boot within $TIMEOUT seconds."
+    exit 1
+  fi
+  sleep 2
 done
 echo "✅ Android Booted Successfully!"
 
