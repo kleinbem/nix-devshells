@@ -60,14 +60,14 @@ let
         own=1
         [ -n "''${CR_STEWARD_URL:-}" ] && own=0
         for a in "$@"; do
-          case "$a" in --url | --url=* | --api-token | --api-token=*) own=0 ;; esac
+          case "$a" in --url | --url=* | --api-token | --api-token=* | --api-token-file | --api-token-file=*) own=0 ;; esac
         done
         if [ -z "''${CR_STEWARD_URL:-}" ]; then
           export CR_STEWARD_URL=https://steward.kleinbem.dev
         fi
-        if [ "$own" = 1 ] && [ -z "''${CR_STEWARD_API_TOKEN:-}" ] && [ -r /run/secrets/cr_steward_cli_token ]; then
-          CR_STEWARD_API_TOKEN="$(< /run/secrets/cr_steward_cli_token)"
-          export CR_STEWARD_API_TOKEN
+        # cr-steward reads the file itself, so the token stays out of the environment.
+        if [ "$own" = 1 ] && [ -z "''${CR_STEWARD_API_TOKEN:-}" ] && [ -z "''${CR_STEWARD_API_TOKEN_FILE:-}" ] && [ -r /run/secrets/cr_steward_cli_token ]; then
+          export CR_STEWARD_API_TOKEN_FILE=/run/secrets/cr_steward_cli_token
         fi
         exec ${lib.getExe crStewardPkg} "$@"
       '';
