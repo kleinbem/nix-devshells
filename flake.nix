@@ -110,7 +110,13 @@
             deadnix.enable = true;
             # Shell
             shellcheck.enable = true;
-            shfmt.enable = true;
+            # Spelled out: treefmt-nix no longer defaults to `-i 2 -s`, and
+            # bare shfmt indents with tabs.
+            shfmt = {
+              enable = true;
+              indent_size = 2;
+              simplify = true;
+            };
             # Python: ruff format only. `ruff check` runs separately
             # (`just maintenance::lint-python`) so lint errors don't block formatting.
             ruff-format.enable = true;
