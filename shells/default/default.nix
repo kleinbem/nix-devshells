@@ -107,11 +107,6 @@ in
     pkgs.nix-tree
     pkgs.nix-diff
   ];
-  env = {
-    SSH_ASKPASS = "${pkgs.lxqt.lxqt-openssh-askpass}/bin/lxqt-openssh-askpass";
-    SSH_ASKPASS_REQUIRE = "prefer";
-  };
-
   enterShell = ''
     echo "🤖 DevShell Loaded (Devenv)"
 
