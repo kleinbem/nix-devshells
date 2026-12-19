@@ -47,18 +47,18 @@ in
     nixfmt.enable = true;
     statix.enable = true;
     deadnix.enable = true;
-    # Python — ruff (lint + format), and the parser regression suite.
+    # Python — ruff (lint + format), and nix-config's scripts/tests.
     ruff.enable = true;
     ruff-format.enable = true;
     # Go
     gofmt.enable = true;
     golangci-lint.enable = false;
-    pytest-nix-options = {
+    pytest-scripts = {
       enable = true;
-      name = "pytest (_nix_options.py parsers)";
+      name = "pytest (scripts/tests)";
       # The shared shell installs this hook in every repo, so it looks for the
       # tests in cwd or ./nix-config and does nothing elsewhere.
-      entry = "${pkgs.writeShellScript "pytest-nix-options" ''
+      entry = "${pkgs.writeShellScript "pytest-scripts" ''
         if [ -d scripts/tests ]; then
           exec ${pkgs.python3Packages.pytest}/bin/pytest scripts/tests/ -q
         elif [ -d nix-config/scripts/tests ]; then
