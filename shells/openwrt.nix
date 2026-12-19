@@ -22,7 +22,7 @@
   git-hooks.hooks = {
     # Inherited from default/default.nix but targets nix-config/scripts/tests/,
     # which only exists in the nix meta-workspace.
-    pytest-nix-options.enable = lib.mkForce false;
+    pytest-scripts.enable = lib.mkForce false;
     # Meta-root guards (sub-repos are covered by `just maintenance::lint-all`).
     shellcheck.enable = true;
     yamllint.enable = true;
