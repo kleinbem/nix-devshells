@@ -13,7 +13,7 @@
 }:
 let
   pname = "oh-my-pi";
-  version = "19.8.14";
+  version = "19.9.1";
   inherit (stdenv.hostPlatform) system;
 
   versions = builtins.fromJSON (builtins.readFile ./versions.json);
