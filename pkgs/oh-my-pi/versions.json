@@ -218,5 +218,15 @@
       "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.14/omp-linux-arm64",
       "hash": "sha256-RD0pVASiA3VjU0MxDI10qh7blfgH4Qtw/yZBbaSKJDI="
     }
+  },
+  "19.9.1": {
+    "x86_64-linux": {
+      "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.9.1/omp-linux-x64",
+      "hash": "sha256-Wmw03WxEuCNZLbbh0BgU5vqhNQyjeJ2+gAq/T/bqbkY="
+    },
+    "aarch64-linux": {
+      "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.9.1/omp-linux-arm64",
+      "hash": "sha256-atZ8kMxym/Qy1dkkLC0hfAJvVrGSnIXe3dxeZiIeu4Y="
+    }
   }
 }
